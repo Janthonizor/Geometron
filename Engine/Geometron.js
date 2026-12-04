@@ -1,4 +1,4 @@
-import { Renderer3D } from "./Renderer3D.js";
+import {Renderer3D} from "./Renderer3D.js";
 /* =========================================================
    GEOMETRON
 ========================================================= */
@@ -7,6 +7,9 @@ export class Geometron {
     constructor(canvas) {
         this.canvas = canvas;
         this.renderer = new Renderer3D(canvas);
+    }
+    async init() {
+        await this.renderer.init();
     }
 
     render(scene, viewport) {

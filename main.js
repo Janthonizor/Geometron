@@ -38,10 +38,10 @@ function resize() {
         window.innerWidth,
         window.innerHeight
     );
-
-    geometron.render(scene, viewport);
 }
 
 window.addEventListener("resize", resize);
 
 resize();
+await geometron.init();
+geometron.render(scene, viewport);

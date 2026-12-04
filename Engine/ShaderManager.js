@@ -10,8 +10,10 @@ export class ShaderManager {
 
     async loadShader(url) {
         const response = await fetch(url);
-        const source = await response.text();
-        return source;
+        if (!response.ok) {
+            throw new Error(`Failed to load shader at ${url}: ${response.statusText}`);
+        }
+        return await response.text();
     }
 
     createShader(type, source) {

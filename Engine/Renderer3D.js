@@ -30,50 +30,24 @@ export class Renderer3D {
         gl.enable(gl.SCISSOR_TEST);
 
         // Basic vertex shader
-        const vertexShader = `#version 300 es
 
-        in vec3 aPosition;
-        in vec3 aColor;
 
-        out vec3 vColor;
+        this.program = null;
+        this.positionLocation = null;
+        this.colorLocation = null; 
 
-        void main() {
-            gl_Position = vec4(aPosition, 1.0);
-            vColor = aColor;
-        }
-        `;
+    }
+    async init() {
+        const [vertexSource, fragmentSource] = await Promise.all([
+            this.shaderManager.loadShader("Engine/GLSL/vert.vert"),
+            this.shaderManager.loadShader("Engine/GLSL/frag.frag")
+        ]);
 
-        // Basic fragment shader
-        const fragmentShader = `#version 300 es
-
-        precision highp float;
-
-        in vec3 vColor;
-
-        out vec4 outColor;
-
-        void main() {
-            outColor = vec4(vColor, 1.0);
-        }
-        `;
-
-        this.shaderManager.register(
-            "basic",
-            vertexShader,
-            fragmentShader
-        );
-
+        this.shaderManager.register("basic", vertexSource, fragmentSource);
         this.program = this.shaderManager.get("basic");
 
-        this.positionLocation = gl.getAttribLocation(
-            this.program,
-            "aPosition"
-        );
-
-        this.colorLocation = gl.getAttribLocation(
-            this.program,
-            "aColor"
-        );
+        this.positionLocation = this.gl.getAttribLocation(this.program, "aPosition");
+        this.colorLocation = this.gl.getAttribLocation(this.program, "aColor");
     }
 
     resize(width, height) {
