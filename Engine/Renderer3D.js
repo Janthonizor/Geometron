@@ -2,6 +2,8 @@ import { ShaderManager } from "./ShaderManager.js";
 import { BufferManager } from "./BufferManager.js";
 import { Viewport3D } from "./Viewport.js";
 import { Scene3D } from "./Scene3D.js";
+import { Camera3D } from "./Camera3D.js";
+import { Mat4 } from "./Mat4.js";
 
 /* =========================================================
    RENDERER
@@ -36,7 +38,25 @@ export class Renderer3D {
         this.positionLocation = null;
         this.colorLocation = null; 
 
+        this.modelLocation = null;
+        this.viewProjectionLocation = null;
+
+        this.normalLocation = null;
+
+        this.normalMatrixLocation = null;
+
+        this.lightDirectionLocation = null;
+        this.lightColorLocation = null;
+
+        this.ambientStrengthLocation = null;
+        this.diffuseStrengthLocation = null;
+
+        this.cameraPositionLocation = null;
+        this.specularStrengthLocation = null;
+        this.shininessLocation = null;
+
     }
+
     async init() {
         const [vertexSource, fragmentSource] = await Promise.all([
             this.shaderManager.loadShader("Engine/GLSL/vert.vert"),
@@ -46,9 +66,63 @@ export class Renderer3D {
         this.shaderManager.register("basic", vertexSource, fragmentSource);
         this.program = this.shaderManager.get("basic");
 
+        this.modelLocation = this.gl.getUniformLocation(
+            this.program,
+            "uModel"
+        );
+
+        this.viewProjectionLocation = this.gl.getUniformLocation(
+            this.program,
+            "uViewProjection"
+        );
+
         this.positionLocation = this.gl.getAttribLocation(this.program, "aPosition");
+        
         this.colorLocation = this.gl.getAttribLocation(this.program, "aColor");
+        
+        this.normalLocation = this.gl.getAttribLocation(
+            this.program,
+            "aNormal"
+        );
+
+        this.normalMatrixLocation = this.gl.getUniformLocation(
+            this.program,
+            "uNormalMatrix"
+        );
+
+        this.lightDirectionLocation = this.gl.getUniformLocation(
+            this.program,
+            "uLightDirection"
+        );
+
+        this.lightColorLocation = this.gl.getUniformLocation(
+            this.program,
+            "uLightColor"
+        );
+
+        this.ambientStrengthLocation = this.gl.getUniformLocation(
+            this.program,
+            "uAmbientStrength"
+        );
+
+        this.diffuseStrengthLocation = this.gl.getUniformLocation(
+            this.program,
+            "uDiffuseStrength"
+        );
+
+        this.cameraPositionLocation =
+            this.gl.getUniformLocation(this.program, "uCameraPosition");
+
+        this.specularStrengthLocation =
+            this.gl.getUniformLocation(this.program, "uSpecularStrength");
+
+        this.shininessLocation =
+            this.gl.getUniformLocation(this.program, "uShininess");
+            
+    
     }
+
+    
 
     resize(width, height) {
         this.canvas.width = width;
@@ -74,6 +148,13 @@ export class Renderer3D {
 
             const positionName = `mesh_${id}_positions`;
             const colorName = `mesh_${id}_colors`;
+            const normalName = `mesh_${id}_normals`;
+
+            const normalBuffer = this.bufferManager.create(
+                normalName,
+                this.gl.ARRAY_BUFFER,
+                new Float32Array(mesh.normals)
+            );
 
             const positionBuffer = this.bufferManager.create(
                 positionName,
@@ -90,16 +171,29 @@ export class Renderer3D {
             buffers = {
                 positionName,
                 colorName,
+                normalName,
                 positionBuffer,
                 colorBuffer,
+                normalBuffer,
                 triangles: mesh.triangles,
-                colors: mesh.colors
+                colors: mesh.colors,
+                normals: mesh.normals
             };
 
             this.meshBuffers.set(mesh, buffers);
         }
 
         // Update GPU data if the source arrays have been replaced.
+
+        if (buffers.normals !== mesh.normals) {
+            this.bufferManager.update(
+                buffers.normalName,
+                new Float32Array(mesh.normals)
+            );
+
+            buffers.normals = mesh.normals;
+        }
+
         if (buffers.triangles !== mesh.triangles) {
             this.bufferManager.update(
                 buffers.positionName,
@@ -121,9 +215,16 @@ export class Renderer3D {
         return buffers;
     }
 
-    render(scene, viewport) {
+    
+
+    render(scene, camera, viewport) {
+
         if (!(scene instanceof Scene3D)) {
             throw new TypeError("Expected a Scene3D instance.");
+        }
+
+        if (!(camera instanceof Camera3D)) {
+            throw new TypeError("Expected a Camera3D instance.");
         }
 
         if (!(viewport instanceof Viewport3D)) {
@@ -138,7 +239,8 @@ export class Renderer3D {
 
         const bounds = viewport.getGLBounds(this.canvas);
 
-        // Configure viewport
+        const light = scene.light;
+
         gl.viewport(
             bounds.x,
             bounds.y,
@@ -153,7 +255,6 @@ export class Renderer3D {
             bounds.height
         );
 
-        // Clear viewport
         gl.clearColor(0.1, 0.1, 0.1, 1);
 
         gl.clear(
@@ -161,16 +262,84 @@ export class Renderer3D {
             gl.DEPTH_BUFFER_BIT
         );
 
-        // Activate shader
         gl.useProgram(this.program);
+
+        // Camera transformation
+        const aspect = bounds.width / bounds.height;
+
+        const viewProjection = camera.getViewProjectionMatrix(aspect);
+
+        gl.uniformMatrix4fv(
+            this.viewProjectionLocation,
+            false,
+            viewProjection
+        );
+        // Direction pointing from surfaces toward the light
+        gl.uniform3f(
+            this.lightDirectionLocation,
+            light.direction[0], light.direction[1], light.direction[2]
+        );
+
+        gl.uniform3f(
+            this.lightColorLocation,
+            light.color[0], light.color[1], light.color[2]
+        );
+
+        gl.uniform1f(
+            this.ambientStrengthLocation,
+            light.ambientStrength
+        );
+
+        gl.uniform1f(
+            this.diffuseStrengthLocation,
+            light.diffuseStrength
+        );
+
+        gl.uniform3fv(
+            this.cameraPositionLocation,
+            camera.position
+        );
+
+        gl.uniform1f(
+            this.specularStrengthLocation,
+            light.specularStrength
+        );
+
+        gl.uniform1f(
+            this.shininessLocation,
+            light.shininess
+        );
 
         // Draw meshes
         for (const mesh of scene.meshes) {
+
             if (!mesh.visible || mesh.triangleCount === 0) {
                 continue;
             }
 
             const buffers = this.getMeshBuffers(mesh);
+
+            // Mesh transformation
+            const model = Mat4.fromTRS(
+                mesh.position,
+                mesh.orientation,
+                mesh.scale
+            );
+
+            // Normal transformation
+            const normalMatrix = getNormalMatrix(model);
+
+            gl.uniformMatrix3fv(
+                this.normalMatrixLocation,
+                false,
+                normalMatrix
+            );
+
+            gl.uniformMatrix4fv(
+                this.modelLocation,
+                false,
+                model
+            );
 
             // Position attribute
             gl.bindBuffer(
@@ -210,7 +379,25 @@ export class Renderer3D {
                 0
             );
 
-            // Draw triangles
+            // Normal attribute
+            gl.bindBuffer(
+                gl.ARRAY_BUFFER,
+                buffers.normalBuffer
+            );
+
+            gl.enableVertexAttribArray(
+                this.normalLocation
+            );
+
+            gl.vertexAttribPointer(
+                this.normalLocation,
+                3,
+                gl.FLOAT,
+                false,
+                0,
+                0
+            );
+
             gl.drawArrays(
                 gl.TRIANGLES,
                 0,
@@ -225,4 +412,50 @@ export class Renderer3D {
         this.bufferManager.dispose();
         this.shaderManager.dispose();
     }
+}
+
+
+function getNormalMatrix(model) {
+    // Upper-left 3x3 of the model matrix
+    const a00 = model[0];
+    const a01 = model[1];
+    const a02 = model[2];
+
+    const a10 = model[4];
+    const a11 = model[5];
+    const a12 = model[6];
+
+    const a20 = model[8];
+    const a21 = model[9];
+    const a22 = model[10];
+
+    // Cofactors
+    const b01 = a22 * a11 - a12 * a21;
+    const b11 = -a22 * a10 + a12 * a20;
+    const b21 = a21 * a10 - a11 * a20;
+
+    const determinant =
+        a00 * b01 +
+        a01 * b11 +
+        a02 * b21;
+
+    if (Math.abs(determinant) < 1e-12) {
+        throw new Error("Cannot calculate normal matrix for singular model matrix.");
+    }
+
+    const inverseDeterminant = 1 / determinant;
+
+    return new Float32Array([
+        b01 * inverseDeterminant,
+        (-a22 * a01 + a02 * a21) * inverseDeterminant,
+        (a12 * a01 - a02 * a11) * inverseDeterminant,
+
+        b11 * inverseDeterminant,
+        (a22 * a00 - a02 * a20) * inverseDeterminant,
+        (-a12 * a00 + a02 * a10) * inverseDeterminant,
+
+        b21 * inverseDeterminant,
+        (-a21 * a00 + a01 * a20) * inverseDeterminant,
+        (a11 * a00 - a01 * a10) * inverseDeterminant
+    ]);
 }
