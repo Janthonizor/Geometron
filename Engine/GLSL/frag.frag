@@ -2,74 +2,97 @@
 
 precision highp float;
 
+#define MAX_LIGHTS 8
+
 in vec3 vColor;
 in vec3 vNormal;
 in vec3 vWorldPosition;
 
-uniform vec3 uLightDirection;
-uniform vec3 uLightColor;
-
 uniform vec3 uCameraPosition;
 
+uniform bool uLightingEnabled;
+uniform int uLightCount;
+
+//fog
+uniform bool uFogEnabled;
+uniform vec3 uFogColor;
+uniform float uFogDensity;
+
+// Scene-wide ambient lighting
+uniform vec3 uAmbientColor;
 uniform float uAmbientStrength;
-uniform float uDiffuseStrength;
-uniform float uSpecularStrength;
-uniform float uShininess;
+
+// Directional lights
+uniform vec3 uLightDirections[MAX_LIGHTS];
+uniform vec3 uLightColors[MAX_LIGHTS];
+
+uniform float uDiffuseStrengths[MAX_LIGHTS];
+uniform float uSpecularStrengths[MAX_LIGHTS];
+uniform float uShininess[MAX_LIGHTS];
 
 out vec4 outColor;
 
 void main() {
+    vec3 finalColor;
 
-    vec3 normal = normalize(vNormal);
+    if (!uLightingEnabled) {
+        finalColor = vColor;
+    } else {
+        vec3 normal = normalize(vNormal);
+        vec3 viewDirection = normalize(
+            uCameraPosition - vWorldPosition
+        );
 
-    // Direction from surface toward light
-    vec3 lightDirection = normalize(uLightDirection);
+        vec3 ambient = uAmbientColor * uAmbientStrength;
+        vec3 diffuse = vec3(0.0);
+        vec3 specular = vec3(0.0);
 
-    // Direction from surface toward camera
-    vec3 viewDirection = normalize(
-        uCameraPosition - vWorldPosition
-    );
+        for (int i = 0; i < MAX_LIGHTS; i++) {
+            if (i >= uLightCount) break;
 
-    // Ambient
-    vec3 ambient = uLightColor * uAmbientStrength;
+            vec3 lightDirection = normalize(uLightDirections[i]);
+            vec3 lightColor = uLightColors[i];
 
-    // Diffuse (Lambertian)
-    float diffuseFactor = max(
-        dot(normal, lightDirection),
-        0.0
-    );
+            float diffuseFactor = max(
+                dot(normal, lightDirection), 0.0
+            );
 
-    vec3 diffuse =
-        uLightColor *
-        diffuseFactor *
-        uDiffuseStrength;
+            diffuse += lightColor *
+                diffuseFactor * uDiffuseStrengths[i];
 
-    // Specular (Phong reflection)
-    vec3 reflectionDirection = reflect(
-        -lightDirection,
-        normal
-    );
+            vec3 reflectionDirection = reflect(
+                -lightDirection, normal
+            );
 
-    float specularFactor = pow(
-        max(dot(viewDirection, reflectionDirection), 0.0),
-        uShininess
-    );
+            float specularFactor = pow(
+                max(dot(viewDirection, reflectionDirection), 0.0),
+                uShininess[i]
+            );
 
-    // Don't illuminate the back side with specular
-    specularFactor *= step(0.0, diffuseFactor);
+            specularFactor *= step(0.0, diffuseFactor);
 
-    vec3 specular =
-        uLightColor *
-        specularFactor *
-        uSpecularStrength;
+            specular += lightColor *
+                specularFactor * uSpecularStrengths[i];
+        }
 
-    vec3 lighting =
-        ambient +
-        diffuse;
+        finalColor = vColor * (ambient + diffuse) + specular;
+    }
 
-    vec3 finalColor =
-        vColor * lighting +
-        specular;
+    if (uFogEnabled) {
+        float distanceToCamera = length(
+            uCameraPosition - vWorldPosition
+        );
+
+        float fogFactor = exp(
+            -pow(distanceToCamera * uFogDensity, 2.0)
+        );
+
+        finalColor = mix(
+            uFogColor,
+            finalColor,
+            fogFactor
+        );
+    }
 
     outColor = vec4(finalColor, 1.0);
 }

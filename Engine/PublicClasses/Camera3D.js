@@ -1,5 +1,4 @@
-
-import { Mat4 } from "./Mat4.js";
+import { Mat4 } from "../Utilities/MatrixUtils.js";
 
 export class Camera3D {
 

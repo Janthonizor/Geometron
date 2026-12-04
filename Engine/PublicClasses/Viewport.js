@@ -3,7 +3,7 @@
    VIEWPORT
 ========================================================= */
 
-export class Viewport3D {
+export class Viewport {
     constructor(
         left = 0,
         top = 0,
@@ -14,16 +14,14 @@ export class Viewport3D {
         this.top = top;
         this.right = right;
         this.bottom = bottom;
-        this.width = right - left;
-        this.height = bottom - top;
         console.log("Viewport3D:", this);
     }
-    getWidth(){
-        return this.width;
+    get width(){
+        return this.right - this.left;
     }
 
-    getHeight(){
-        return this.height;
+    get height(){
+        return this.bottom - this.top;
     }
 
 
@@ -64,7 +62,6 @@ export class Viewport3D {
 
     getGLBounds(canvas) {
         const bounds = this.getBounds(canvas);
-
         return {
             x: bounds.x,
             y: canvas.height - bounds.y - bounds.height,

@@ -1,3 +1,51 @@
+/* =========================================================
+   NORMAL MATRIX
+========================================================= */
+
+export function getNormalMatrix(modelMatrix) {
+    const a00 = modelMatrix[0];
+    const a01 = modelMatrix[1];
+    const a02 = modelMatrix[2];
+
+    const a10 = modelMatrix[4];
+    const a11 = modelMatrix[5];
+    const a12 = modelMatrix[6];
+
+    const a20 = modelMatrix[8];
+    const a21 = modelMatrix[9];
+    const a22 = modelMatrix[10];
+
+    const b01 = a22 * a11 - a12 * a21;
+    const b11 = -a22 * a10 + a12 * a20;
+    const b21 = a21 * a10 - a11 * a20;
+
+    const determinant =
+        a00 * b01 +
+        a01 * b11 +
+        a02 * b21;
+
+    if (Math.abs(determinant) < 1e-12) {
+        throw new Error(
+            "Cannot calculate normal matrix for singular model matrix."
+        );
+    }
+
+    const inverseDeterminant = 1 / determinant;
+
+    return new Float32Array([
+        b01 * inverseDeterminant,
+        (-a22 * a01 + a02 * a21) * inverseDeterminant,
+        (a12 * a01 - a02 * a11) * inverseDeterminant,
+
+        b11 * inverseDeterminant,
+        (a22 * a00 - a02 * a20) * inverseDeterminant,
+        (-a12 * a00 + a02 * a10) * inverseDeterminant,
+
+        b21 * inverseDeterminant,
+        (-a21 * a00 + a01 * a20) * inverseDeterminant,
+        (a11 * a00 - a01 * a10) * inverseDeterminant
+    ]);
+}
 
 /* =========================================================
    MATRIX UTILITIES
