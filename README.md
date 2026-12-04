@@ -1,12 +1,3 @@
 # Geometron
-A Geometric Playground
+A geometric playground for rendering 3D meshes on a 2D canvas.
 
-
-Implement convex 3d cell based geometric engine
-
-classes
-
-cell
-  vertices
-  face indices (ordered) per face
-  
